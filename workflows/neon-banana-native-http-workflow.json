@@ -1,0 +1,651 @@
+{
+  "name": "neon-banana image generation with native HTTP",
+  "nodes": [
+    {
+      "id": "f89a45db-c378-4c0d-b937-7404fe36fe3b",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ee71d644-f15e-4fb3-abfc-6ede148e5f1f",
+      "name": "Image settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "prompt",
+              "value": "A blue ceramic cup on a sunlit oak table.",
+              "type": "string",
+              "id": "c6faab3d-41a6-4a7b-9989-727205a11277"
+            },
+            {
+              "name": "BEATAPI_MODEL",
+              "value": "nano-banana-2.1",
+              "type": "string",
+              "id": "16d67016-aec8-440c-9eb8-cb41d2f4d36d"
+            },
+            {
+              "name": "deadline",
+              "value": "={{ Date.now() + 600000 }}",
+              "type": "number",
+              "id": "bbcb1683-c32e-47bb-b0a9-6383cd79e002"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a658e0a3-8802-4f17-b9b9-946164ddb19a",
+      "name": "Create image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.beatapi.io/v1/images/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'image-' + $workflow.id + '-' + $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: $('Image settings').first().json.BEATAPI_MODEL, prompt: $('Image settings').first().json.prompt, resolution: '1K', aspect_ratio: '1:1' } }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "autodetect"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "6d935bc8-3b2c-4370-a2b2-6259100a4009",
+      "name": "Created?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "102a925b-0b4c-49dd-a979-001563b2bdc8",
+              "leftValue": "={{ $json.statusCode >= 200 && $json.statusCode < 300 && typeof $json.body?.data?.id === 'string' && !!$json.body.data.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "58c7faa1-640f-48ef-8735-92e3d5010efd",
+      "name": "Retry create?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8c3b82e2-5cb9-4be3-81f6-4284297b7848",
+              "leftValue": "={{ [429, 500, 502, 503, 504].includes($json.statusCode) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f401853-b759-4be2-8bf0-068403f8b58c",
+      "name": "Wait before submit retry",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        260
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ (() => {\n  const hint = $json.headers?.['retry-after'];\n  const seconds = hint == null ? Number($json.body?.data?.poll_after_seconds ?? 6)\n    : Number.isFinite(Number(hint)) ? Number(hint) : (Date.parse(hint) - Date.now()) / 1000;\n  const remaining = ($('Image settings').first().json.deadline - Date.now()) / 1000;\n  return Math.max(0.1, Math.min(remaining, Number.isFinite(seconds) ? Math.max(1, seconds) : 6));\n})() }}",
+        "unit": "seconds"
+      },
+      "webhookId": "ea15b960-2595-4916-ae2d-4c9ce6790829"
+    },
+    {
+      "id": "87287373-e37d-4aa8-9332-7ab2d49ee593",
+      "name": "Submit time left?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c8680a26-25ab-48aa-9764-29f5ae788770",
+              "leftValue": "={{ Date.now() < $('Image settings').first().json.deadline }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ed20b064-0eb9-4ab5-a2d0-b8316b69a896",
+      "name": "Submit expired",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        220,
+        480
+      ],
+      "parameters": {
+        "errorMessage": "={{ 'Image submission timed out. Check your BeatAPI task history before starting another execution.' }}"
+      }
+    },
+    {
+      "id": "f3a382f9-0b90-4238-ae25-6135578b2c0f",
+      "name": "Create error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        900,
+        430
+      ],
+      "parameters": {
+        "errorMessage": "={{ 'Create image (HTTP ' + $json.statusCode + '): ' + ($json.body?.error?.message || $json.body?.data?.error?.message || $json.body?.data?.error_message || $json.body?.data?.status || 'unexpected response') }}"
+      }
+    },
+    {
+      "id": "de42ac78-73bd-4cb8-aa59-260d5dd4861d",
+      "name": "Accepted task",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": []
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "a2fc08bd-b9b0-4923-99ae-95507a2539e6",
+      "name": "Wait before poll",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1110,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ (() => {\n  const hint = $json.headers?.['retry-after'];\n  const seconds = hint == null ? Number($json.body?.data?.poll_after_seconds ?? 6)\n    : Number.isFinite(Number(hint)) ? Number(hint) : (Date.parse(hint) - Date.now()) / 1000;\n  const remaining = ($('Image settings').first().json.deadline - Date.now()) / 1000;\n  return Math.max(0.1, Math.min(remaining, Number.isFinite(seconds) ? Math.max(1, seconds) : 6));\n})() }}",
+        "unit": "seconds"
+      },
+      "webhookId": "b897e0e1-d66e-4c8d-aade-1cc014915a2c"
+    },
+    {
+      "id": "1da47f9a-308f-4a55-877a-a60edec4dcb5",
+      "name": "Poll time left?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1330,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ba58b6eb-895c-40f0-ae14-20d4ba28bfb1",
+              "leftValue": "={{ Date.now() < $('Image settings').first().json.deadline }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3c19b4c2-5cf0-4d9b-8ce4-ab2ac2f469e6",
+      "name": "Get task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1550,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.beatapi.io/v1/tasks/{{ encodeURIComponent($('Accepted task').first().json.body.data.id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "01f694fb-9272-47b1-b90d-7cf3e7ac2096",
+      "name": "Image ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1770,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "72ddd59f-fa1d-4dcf-8053-29bfce6dea34",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body?.data?.status === 'succeeded' && !!($json.body.data.output?.media?.[0]?.url || $json.body.data.output?.url) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "255326eb-2bad-4ec2-b46f-018acd1877d1",
+      "name": "Image result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1990,
+        -60
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "task_id",
+              "value": "={{ $json.body.data.id }}",
+              "type": "string",
+              "id": "b9c91e99-ce1e-4b11-acb7-ef766f3867e6"
+            },
+            {
+              "name": "image_url",
+              "value": "={{ $json.body.data.output.media?.[0]?.url || $json.body.data.output.url }}",
+              "type": "string",
+              "id": "01aed59c-b564-46e8-899a-fd839f35b615"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "69b68948-c3d5-4625-8e18-b013f5d97174",
+      "name": "Poll again?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1770,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dc92039a-bb0a-4808-a8cb-85437d5039d0",
+              "leftValue": "={{ [429, 500, 502, 503, 504].includes($json.statusCode) || ($json.statusCode === 200 && ['pending', 'queued', 'processing', 'running', 'submitted'].includes($json.body?.data?.status)) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9716c820-2d8c-46f9-8292-7b60d6a52a0c",
+      "name": "Task error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1990,
+        310
+      ],
+      "parameters": {
+        "errorMessage": "={{ 'Task ' + $('Accepted task').first().json.body.data.id + ' (HTTP ' + $json.statusCode + '): ' + ($json.body?.error?.message || $json.body?.data?.error?.message || $json.body?.data?.error_message || $json.body?.data?.status || 'unexpected response') }}"
+      }
+    },
+    {
+      "id": "209b4819-f31f-4586-974d-bc0d012dcf73",
+      "name": "Poll expired",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1330,
+        420
+      ],
+      "parameters": {
+        "errorMessage": "={{ 'Polling timed out. Resume GET /v1/tasks/' + $('Accepted task').first().json.body.data.id }}"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Image settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image settings": {
+      "main": [
+        [
+          {
+            "node": "Create image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create image": {
+      "main": [
+        [
+          {
+            "node": "Created?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Created?": {
+      "main": [
+        [
+          {
+            "node": "Accepted task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry create?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry create?": {
+      "main": [
+        [
+          {
+            "node": "Wait before submit retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before submit retry": {
+      "main": [
+        [
+          {
+            "node": "Submit time left?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit time left?": {
+      "main": [
+        [
+          {
+            "node": "Create image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Submit expired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted task": {
+      "main": [
+        [
+          {
+            "node": "Wait before poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before poll": {
+      "main": [
+        [
+          {
+            "node": "Poll time left?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll time left?": {
+      "main": [
+        [
+          {
+            "node": "Get task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Poll expired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get task": {
+      "main": [
+        [
+          {
+            "node": "Image ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image ready?": {
+      "main": [
+        [
+          {
+            "node": "Image result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Poll again?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll again?": {
+      "main": [
+        [
+          {
+            "node": "Wait before poll",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Task error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "versionId": "62cd7f41-e193-4be6-bbfd-17fa323b1daa"
+}

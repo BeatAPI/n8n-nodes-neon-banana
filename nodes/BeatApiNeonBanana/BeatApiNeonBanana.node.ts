@@ -30,7 +30,7 @@ export class BeatApiNeonBanana implements INodeType {
         displayName: 'Model ID',
         name: 'model',
         type: 'string',
-        default: "nano-banana-2.1",
+        default: process.env.BEATAPI_MODEL || "nano-banana-2.1",
         displayOptions: { hide: { operation: ['getTask'] } },
         description: 'Live BeatAPI model ID (supported: nano-banana-2.1, nano-banana-pro, nano-banana-2; override when next-gen ships).',
       },
@@ -135,8 +135,9 @@ export class BeatApiNeonBanana implements INodeType {
           latest.status !== 'canceled' &&
           Date.now() < deadline
         ) {
-          const waitSec = Math.max(4, Math.min(15, Number(latest.poll_after_seconds) || 6));
-          await new Promise((r) => setTimeout(r, waitSec * 1000));
+          const waitSec = Math.max(1, Number(latest.poll_after_seconds) || 6);
+          await new Promise((r) => setTimeout(r, Math.min(waitSec * 1000, deadline - Date.now())));
+          if (Date.now() >= deadline) break;
           const polled = (await this.helpers.httpRequestWithAuthentication.call(this, 'beatApiApi', {
             method: 'GET',
             url: `${baseUrl}/v1/tasks/${encodeURIComponent(taskId)}`,
