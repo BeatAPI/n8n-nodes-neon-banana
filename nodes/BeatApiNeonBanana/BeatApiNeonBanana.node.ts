@@ -9,7 +9,7 @@ export class BeatApiNeonBanana implements INodeType {
     group: ['transform'],
     version: 1,
     subtitle: '={{$parameter["operation"]}}',
-    description: "Neon Banana (Nano Banana 3.0 codename) coming soon on BeatAPI (8K, transparent PNG, layered SVG, masks in SDK 3.8.0); runs today on live NB 2.1 & Pro from $0.016/img.",
+    description: "Official BeatAPI integration for Neon Banana / Google Nano Banana 3 (launched Dec 8, 2026): 512–8K images, native transparent PNG, layered SVG, masked edits & HEX/font control.",
     defaults: { name: 'BeatAPI Neon Banana' },
     inputs: ['main'],
     outputs: ['main'],
@@ -30,7 +30,7 @@ export class BeatApiNeonBanana implements INodeType {
         displayName: 'Model ID',
         name: 'model',
         type: 'string',
-        default: process.env.BEATAPI_MODEL || "nano-banana-2.1",
+        default: process.env.BEATAPI_MODEL || 'nano-banana-3',
         displayOptions: { hide: { operation: ['getTask'] } },
         description: 'Live BeatAPI model ID (supported: nano-banana-2.1, nano-banana-pro, nano-banana-2; override when next-gen ships).',
       },
@@ -47,7 +47,7 @@ export class BeatApiNeonBanana implements INodeType {
         displayName: 'Resolution',
         name: 'resolution',
         type: 'options',
-        options: [{"name":"1K","value":"1K"},{"name":"2K","value":"2K"},{"name":"4K","value":"4K"}],
+        options: [{"name":"512","value":"512"},{"name":"1K","value":"1K"},{"name":"2K","value":"2K"},{"name":"4K","value":"4K"},{"name":"8K","value":"8K"}],
         default: "1K",
         displayOptions: { hide: { operation: ['getTask'] } },
       },
@@ -55,7 +55,7 @@ export class BeatApiNeonBanana implements INodeType {
         displayName: 'Aspect Ratio',
         name: 'aspectRatio',
         type: 'options',
-        options: [{"name":"1:1","value":"1:1"},{"name":"2:3","value":"2:3"},{"name":"3:2","value":"3:2"},{"name":"3:4","value":"3:4"},{"name":"4:3","value":"4:3"},{"name":"4:5","value":"4:5"},{"name":"5:4","value":"5:4"},{"name":"9:16","value":"9:16"},{"name":"16:9","value":"16:9"},{"name":"21:9","value":"21:9"},{"name":"auto","value":"auto"}],
+        options: [{"name":"1:1","value":"1:1"},{"name":"2:3","value":"2:3"},{"name":"3:2","value":"3:2"},{"name":"3:4","value":"3:4"},{"name":"4:3","value":"4:3"},{"name":"4:5","value":"4:5"},{"name":"5:4","value":"5:4"},{"name":"9:16","value":"9:16"},{"name":"16:9","value":"16:9"},{"name":"21:9","value":"21:9"},{"name":"1:4","value":"1:4"},{"name":"4:1","value":"4:1"},{"name":"1:8","value":"1:8"},{"name":"8:1","value":"8:1"},{"name":"auto","value":"auto"}],
         default: "1:1",
         displayOptions: { hide: { operation: ['getTask'] } },
       },
@@ -64,6 +64,42 @@ export class BeatApiNeonBanana implements INodeType {
         name: 'imageUrls',
         type: 'string',
         default: '',
+        displayOptions: { show: { operation: ['generate'] } },
+      },
+      {
+        displayName: 'Output Format',
+        name: 'outputFormat',
+        type: 'options',
+        options: [
+          { name: 'PNG', value: 'png' },
+          { name: 'JPEG', value: 'jpeg' },
+          { name: 'Layered SVG', value: 'svg' },
+        ],
+        default: 'png',
+        displayOptions: { show: { operation: ['generate'] } },
+      },
+      {
+        displayName: 'Background Mode',
+        name: 'background',
+        type: 'options',
+        options: [
+          { name: 'Auto', value: 'AUTO' },
+          { name: 'Transparent (PNG Alpha)', value: 'TRANSPARENT' },
+          { name: 'Opaque', value: 'OPAQUE' },
+        ],
+        default: 'AUTO',
+        displayOptions: { show: { operation: ['generate'] } },
+      },
+      {
+        displayName: 'Dedicated Task',
+        name: 'task',
+        type: 'options',
+        options: [
+          { name: 'Standard Generate / Edit', value: 'none' },
+          { name: 'Layered Editable SVG (SVG_LAYERING)', value: 'SVG_LAYERING' },
+          { name: 'Content-Preserving Upscale (UPSCALE)', value: 'UPSCALE' },
+        ],
+        default: 'none',
         displayOptions: { show: { operation: ['generate'] } },
       },
       {
@@ -115,6 +151,11 @@ export class BeatApiNeonBanana implements INodeType {
         if (rawImgs) {
           body.images = rawImgs.split(',').map((u) => u.trim()).filter(Boolean);
         }
+        body.output_format = this.getNodeParameter('outputFormat', i) as string;
+        const bg = this.getNodeParameter('background', i) as string;
+        if (bg && bg !== 'AUTO') body.background = bg;
+        const dedicatedTask = this.getNodeParameter('task', i) as string;
+        if (dedicatedTask && dedicatedTask !== 'none') body.task = dedicatedTask;
 
         const created = (await this.helpers.httpRequestWithAuthentication.call(this, 'beatApiApi', {
           method: 'POST',
