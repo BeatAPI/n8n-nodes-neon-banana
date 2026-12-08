@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="n8n-nodes-neon-banana by BeatAPI" width="100%" />
+</p>
+
 # n8n-nodes-neon-banana — Neon Banana / Nano Banana 3 n8n Community Node (by BeatAPI)
 
 [![CI](https://github.com/BeatAPI/n8n-nodes-neon-banana/actions/workflows/ci.yml/badge.svg)](https://github.com/BeatAPI/n8n-nodes-neon-banana/actions/workflows/ci.yml)
@@ -22,7 +26,7 @@ flowchart LR
   B -->|"Optional local media"| C["POST /v1/files"]
   C -->|"Public HTTPS URL"| B
   B -->|"Idempotency-Key + model=nano-banana-2.1"| D["POST /v1/images/tasks"]
-  D -->|"task_id"| E["Poll GET /v1/tasks/{id}"]
+  D -->|"task_id"| E["Poll GET /v1/tasks/{id} or Webhook"]
   E -->|"succeeded"| F["PNG / JPEG Image URL + Usage Receipt"]
   E -->|"failed / moderated"| G["100% Automatic Refund"]
 ```
@@ -61,6 +65,20 @@ npm install /path/to/n8n-nodes-neon-banana
 ## Ready-to-Import n8n Workflow
 
 Import [`workflows/quickstart-workflow.json`](workflows/quickstart-workflow.json) directly inside n8n (**Workflows → Import from File**), select your **BeatAPI API** credential, and click **Execute Workflow**.
+
+## Production Prompt & Workflow Cookbook (Neon Banana Watchlist · Live NB 2.1 & Pro)
+
+Built for **luminous editorial lighting, product compositing, and Day-0 Neon Banana migration** on top of live `nano-banana-2.1` and `nano-banana-pro`:
+
+### Recipe 1: Specular Glass & Neon Editorial Product Shots
+> *"Macro commercial photography of a translucent cobalt-and-amber glass speaker resting on wet black obsidian, crisp cyan rim lighting and subtle refraction caustics, phase-one medium format sharpness."*
+- Tier: `model: "nano-banana-2.1"`, `resolution: "2K"`, `aspect_ratio: "4:5"` (**$0.018/image**).
+
+### Recipe 2: Multi-Subject Scene Remixing (Up to 14 References)
+- Combine character refs, lighting references, and environment plates in `images: [...]` while instructing exact relighting and color grading changes.
+
+### Recipe 3: Zero-Code Day-0 Model Switch
+- Pin `BEATAPI_MODEL` in your n8n node parameter so the moment a confirmed Neon Banana gateway slug goes live, your pipelines switch immediately without code edits.
 
 ## Why Use BeatAPI for Neon Banana?
 
