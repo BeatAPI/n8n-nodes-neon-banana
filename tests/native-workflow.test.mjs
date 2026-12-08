@@ -21,6 +21,7 @@ function branch(name, statusCode, data) {
 }
 
 test('workflow uses native nodes and credential-backed gateway requests', () => {
+  assert.match(workflow.id, /^[a-zA-Z0-9]+$/);
   for (const node of nodes.values()) assert.ok(node.type.startsWith('n8n-nodes-base.'));
   for (const { main } of Object.values(workflow.connections))
     for (const edge of main.flat()) assert.ok(nodes.has(edge.node));
