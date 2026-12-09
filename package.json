@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-neon-banana",
-  "version": "2.0.0",
-  "description": "n8n community node for Google Neon Banana via BeatAPI (nano-banana-3): Official BeatAPI integration for Neon Banana / Google Nano Banana 3 (launched Dec 8, 2026): 512–8K images, native transparent PNG, layered SVG, masked edits & HEX/font control.",
+  "version": "2.1.0",
+  "description": "Live n8n community node for Neon Banana (nano-banana-3-beta) via BeatAPI: 1K–8K from $0.025/img (up to 85% off Google), transparent PNG, upscale, layer split, PDF & video inputs.",
   "keywords": [
     "neon-banana",
     "neon-banana-api",

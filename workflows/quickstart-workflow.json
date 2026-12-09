@@ -15,7 +15,7 @@
     {
       "parameters": {
         "operation": "generate",
-        "model": "nano-banana-3",
+        "model": "nano-banana-3-beta",
         "prompt": "Editorial studio product photograph of a frosted glass bottle on warm limestone, morning sunlight.",
         "resolution": "1K",
         "aspectRatio": "1:1",
