@@ -8,7 +8,7 @@ const nodes = new Map(workflow.nodes.map(node => [node.name, node]));
 const next = (name, output) => workflow.connections[name].main[output][0].node;
 
 function expression(value, response) {
-  const settings = { deadline: Date.now() + 60000, BEATAPI_MODEL: 'nano-banana-2.1', prompt: 'Cup' };
+  const settings = { deadline: Date.now() + 60000, BEATAPI_MODEL: 'nano-banana-3-beta', prompt: 'Cup' };
   return runInNewContext('(' + value.slice(3, -2) + ')', {
     $json: response, $: () => ({ first: () => ({ json: settings }) }),
     $workflow: { id: 'workflow' }, $execution: { id: 'execution' }
@@ -27,7 +27,7 @@ test('workflow uses native nodes and credential-backed gateway requests', () => 
     for (const edge of main.flat()) assert.ok(nodes.has(edge.node));
   const create = nodes.get('Create image').parameters;
   assert.equal(create.url, 'https://api.beatapi.io/v1/images/tasks');
-  assert.equal(expression(create.jsonBody).model, 'nano-banana-2.1');
+  assert.equal(expression(create.jsonBody).model, 'nano-banana-3-beta');
   assert.equal(create.headerParameters.parameters[0].name, 'Idempotency-Key');
   assert.equal(expression(create.headerParameters.parameters[0].value), 'image-workflow-execution');
   const poll = nodes.get('Get task').parameters;
